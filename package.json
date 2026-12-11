@@ -1,8 +1,13 @@
 {
   "name": "@ucd-lib/spa-router-middleware",
-  "version": "0.3.0",
-  "description": "Handles static routes for SPAs in Express",
+  "version": "1.0.0",
+  "description": "Express middleware that serves a single-page app's (SPA's) HTML for its routes, with config, template values and a full-site loader.",
+  "type": "module",
   "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./*": "./*"
+  },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -10,8 +15,16 @@
     "type": "git",
     "url": "git+https://github.com/UCDavisLibrary/spa-router-middleware.git"
   },
+  "corkTheme": {
+    "title": "SPA Router Middleware",
+    "docs": ["index.js", "lib/*.js"],
+    "guides": ["README.md"]
+  },
+  "peerDependencies": {
+    "express": ">=4.0.0"
+  },
   "author": "jrmerz@ucdavis.edu",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/UCDavisLibrary/spa-router-middleware/issues"
   },
