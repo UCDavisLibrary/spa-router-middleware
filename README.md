@@ -4,7 +4,7 @@ Express middleware that serves a single-page app (SPA) for each of its routes.
 
 A SPA changes its URL with the History API, e.g. to `/book/right-ho-jeeves`, without loading a new page. But the server only has the app's HTML at `/`, so reloading `/book/right-ho-jeeves`, or following a link to it from elsewhere, gets a 404. This middleware serves the app's HTML for the routes you list, so the app loads and shows the right page.
 
-It can also fill in the HTML on each request: app config for the browser (e.g. the logged-in user), template values (e.g. the title or the bundle's script tag), and a full-site loader that shows while the app loads.
+It can also fill in the HTML on each request: app config for the browser (e.g. the logged-in user), template values (e.g. the title or the bundle's script tag), a full-site loader that shows while the app loads, cork-kube's build info, and a version for cache busting.
 
 <!-- cork-theme:skip -->
 ## Documentation
@@ -34,6 +34,7 @@ For each request, the HTML file is read and its placeholders are filled in:
 
 - `{{config}}`: a script that sets `window.APP_CONFIG` to what `getConfig` gives.
 - `{{loader}}`: a full-site loader, with the `loader` option.
+- `{{assetVersion}}`: a version for cache busting, with the `assetVersion` option (see [Build info and asset versions](#build-info-and-asset-versions)).
 - `{{anything}}`: each value `template` gives, e.g. `{{title}}`. These are inserted as HTML.
 
 `getConfig` and `template` can return their data (or a promise of it), or pass it to the `next` callback they're given.
@@ -83,6 +84,40 @@ app.listen(3000);
 ```
 
 The default import, `import spaMiddleware from '@ucd-lib/spa-router-middleware'`, works too, as does passing the app in the options, `spaMiddleware({ app, ... })`, instead of `app.use`.
+
+## Build info and asset versions
+
+cork-kube, the UC Davis Library's deployment library, writes a JSON file into every image it builds, at `/cork-build-info/<image-name>.json`, recording what it was built from: the commit, tag, branch and so on. 
+
+Two options use it:
+
+- `buildInfo`: the image's name. It sends the build info to the browser as `APP_CONFIG.buildInfo`. Only the fields you name are sent, by default `name`, `tag`, `branch`, `commit` and `commitTime` (the file's `date`), never the whole file, so anything else in it stays on the server. It's `null` without the file.
+- `assetVersion`: a version for the asset URLs, for cache busting. Put `{{assetVersion}}` in the HTML or a template value, e.g. `/js/app.js?v={{assetVersion}}`. It's a hash of the files you give, e.g. the bundle, so it changes exactly when they do. With `requestTime`, e.g. in development, it's the request's time instead.
+
+```js
+const isDev = process.env.APP_ENV === 'dev';
+
+app.use(spaMiddleware({
+  htmlFile: path.join(publicDir, 'index.html'),
+  isRoot: true,
+  appRoutes,
+  static: { dir: publicDir },
+  buildInfo: 'reading-room',
+  assetVersion: {
+    files: [path.join(publicDir, 'js/dist/reading-room.js')],
+    requestTime: isDev
+  },
+  template: () => ({
+    bundle: `<script src="/js/${isDev ? 'dev' : 'dist'}/reading-room.js?v={{assetVersion}}" defer></script>`
+  })
+}));
+```
+
+Server side, `getConfig` and `template` get `res.locals.buildInfo` (the whole file) and `res.locals.assetVersion`. `readBuildInfo` and `hashFiles` are exported from `@ucd-lib/spa-router-middleware/build-info` for use elsewhere on the server, e.g. in logs, without loading the middleware:
+
+```js
+import { readBuildInfo } from '@ucd-lib/spa-router-middleware/build-info';
+```
 
 ## Full-site loaders
 
